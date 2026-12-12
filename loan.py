@@ -1,13 +1,11 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
-
 import matplotlib.pyplot as plt
 import seaborn as sns
 
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.preprocessing import LabelEncoder, OrdinalEncoder
+from sklearn.preprocessing import LabelEncoder, OneHotEncoder, OrdinalEncoder
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -19,29 +17,29 @@ from sklearn.metrics import (
 
 from imblearn.over_sampling import SMOTE
 
+# Import group contributions
 from data_validation import validate_dataset
+from eda_improvements import display_eda_improvements
 
 
-# =========================================================
+# --------------------------------------------------
 # PAGE CONFIGURATION
-# =========================================================
+# --------------------------------------------------
 
 st.set_page_config(
-    page_title="Loan Eligibility Prediction",
-    page_icon="🏦",
+    page_title="Loan Prediction App",
     layout="wide"
 )
 
-st.title("🏦 Loan Eligibility Prediction System")
-st.write("Upload your loan dataset to analyze and predict loan eligibility.")
+st.title("🏦 Loan Eligibility Prediction – Streamlit App")
 
 
-# =========================================================
+# --------------------------------------------------
 # DATA UPLOAD
-# =========================================================
+# --------------------------------------------------
 
 uploaded_file = st.file_uploader(
-    "Upload your CSV dataset",
+    "Upload BANK_CUSTOMER_DATA.csv",
     type=["csv"]
 )
 
@@ -49,15 +47,14 @@ uploaded_file = st.file_uploader(
 if uploaded_file is not None:
 
     B = pd.read_csv(uploaded_file)
-
-    # Clean column names
     B.columns = B.columns.str.strip()
 
-    # =====================================================
-    # DATASET VALIDATION
-    # =====================================================
 
-    st.header("🛡️ Dataset Quality Validation")
+    # --------------------------------------------------
+    # DATA VALIDATION
+    # --------------------------------------------------
+
+    st.header("🔎 Dataset Validation")
 
     validation = validate_dataset(B)
 
@@ -77,174 +74,156 @@ if uploaded_file is not None:
         for warning in validation["warnings"]:
             st.warning(warning)
 
-    st.success("✅ Dataset validation passed!")
+    st.success("Dataset validation passed!")
 
-    # =====================================================
+
+    # --------------------------------------------------
     # DATASET PREVIEW
-    # =====================================================
+    # --------------------------------------------------
 
     st.subheader("📌 Dataset Preview")
-
     st.dataframe(B.head())
 
 
-    # =====================================================
+    # --------------------------------------------------
     # EXPLORATORY DATA ANALYSIS
-    # =====================================================
+    # --------------------------------------------------
 
     st.header("📊 Exploratory Data Analysis")
 
-    # Loan Status Distribution
-    st.subheader("Loan Status Distribution")
 
-    fig, ax = plt.subplots()
+    # Loan Status Count
+    fig, ax = plt.subplots(figsize=(6, 4))
 
     sns.countplot(
-        data=B,
         x="Loan_Status",
+        data=B,
         ax=ax
     )
 
+    ax.set_title("Loan Status Distribution")
     st.pyplot(fig)
-    plt.close(fig)
 
 
-    # CIBIL Score Distribution
-    if "Cibil_Score" in B.columns:
+    # CIBIL Score
+    fig, ax = plt.subplots(figsize=(6, 4))
 
-        st.subheader("CIBIL Score Distribution")
+    sns.histplot(
+        B["Cibil_Score"],
+        kde=True,
+        ax=ax
+    )
 
-        fig, ax = plt.subplots()
-
-        sns.histplot(
-            data=B,
-            x="Cibil_Score",
-            kde=True,
-            ax=ax
-        )
-
-        st.pyplot(fig)
-        plt.close(fig)
+    ax.set_title("Distribution of CIBIL Score")
+    st.pyplot(fig)
 
 
-    # Annual Income vs Loan Status
-    if "Annual_Income" in B.columns:
+    # Income vs Loan
+    fig, ax = plt.subplots(figsize=(6, 4))
 
-        st.subheader("Annual Income vs Loan Status")
+    sns.boxplot(
+        x="Loan_Status",
+        y="Annual_Income",
+        data=B,
+        ax=ax
+    )
 
-        fig, ax = plt.subplots()
-
-        sns.boxplot(
-            data=B,
-            x="Loan_Status",
-            y="Annual_Income",
-            ax=ax
-        )
-
-        st.pyplot(fig)
-        plt.close(fig)
+    ax.set_title("Annual Income vs Loan Status")
+    st.pyplot(fig)
 
 
-    # CIBIL Score vs Loan Status
-    if "Cibil_Score" in B.columns:
+    # CIBIL vs Loan
+    fig, ax = plt.subplots(figsize=(6, 4))
 
-        st.subheader("CIBIL Score vs Loan Status")
+    sns.boxplot(
+        x="Loan_Status",
+        y="Cibil_Score",
+        data=B,
+        ax=ax
+    )
 
-        fig, ax = plt.subplots()
-
-        sns.boxplot(
-            data=B,
-            x="Loan_Status",
-            y="Cibil_Score",
-            ax=ax
-        )
-
-        st.pyplot(fig)
-        plt.close(fig)
+    ax.set_title("CIBIL Score vs Loan Status")
+    st.pyplot(fig)
 
 
-    # Correlation Heatmap
-    st.subheader("Numerical Correlation Heatmap")
+    # Heatmap
+    fig, ax = plt.subplots(figsize=(6, 4))
 
-    numeric_data = B.select_dtypes(include=np.number)
+    sns.heatmap(
+        B.corr(numeric_only=True),
+        annot=True,
+        cmap="YlGnBu",
+        ax=ax
+    )
 
-    if not numeric_data.empty:
-
-        fig, ax = plt.subplots(figsize=(10, 6))
-
-        sns.heatmap(
-            numeric_data.corr(),
-            annot=True,
-            cmap="coolwarm",
-            ax=ax
-        )
-
-        st.pyplot(fig)
-        plt.close(fig)
+    ax.set_title("Correlation Heatmap")
+    st.pyplot(fig)
 
 
-    # =====================================================
-    # ADDITIONAL EDA
-    # =====================================================
+    # --------------------------------------------------
+    # MUHAMMAD'S ADDITIONAL EDA CONTRIBUTION
+    # --------------------------------------------------
 
     display_eda_improvements(B)
 
 
-    # =====================================================
-    # DATA PREPROCESSING
-    # =====================================================
+    # --------------------------------------------------
+    # DATA ENCODING
+    # --------------------------------------------------
 
-    st.header("⚙️ Data Preprocessing")
-
-    # Clean categorical values
-    categorical_columns = [
+    for col in [
         "Gender",
         "Marital_Status",
         "Education",
         "Existing_Loan",
         "Loan_Status"
-    ]
+    ]:
 
-    for column in categorical_columns:
-
-        if column in B.columns:
-
-            B[column] = (
-                B[column]
-                .astype(str)
-                .str.strip()
-                .str.title()
-            )
+        B[col] = B[col].astype(str).str.strip().str.title()
 
 
-    # =====================================================
-    # LABEL ENCODING
-    # =====================================================
+    # Label Encoding
+    label_enc = LabelEncoder()
 
-    existing_loan_encoder = LabelEncoder()
+    for col in ["Existing_Loan", "Loan_Status"]:
 
-    B["Existing_Loan"] = existing_loan_encoder.fit_transform(
-        B["Existing_Loan"]
+        B[col] = label_enc.fit_transform(B[col])
+
+
+    # One-Hot Encoding
+    onehot_enc = OneHotEncoder(
+        drop="first",
+        sparse_output=False
+    )
+
+    onehot_df = pd.DataFrame(
+        onehot_enc.fit_transform(
+            B[["Gender", "Marital_Status"]]
+        ),
+        columns=onehot_enc.get_feature_names_out(
+            ["Gender", "Marital_Status"]
+        ),
+        index=B.index
+    )
+
+    B = pd.concat(
+        [
+            B.drop(["Gender", "Marital_Status"], axis=1),
+            onehot_df
+        ],
+        axis=1
     )
 
 
-    loan_status_encoder = LabelEncoder()
-
-    B["Loan_Status"] = loan_status_encoder.fit_transform(
-        B["Loan_Status"]
-    )
-
-
-    # =====================================================
-    # ORDINAL ENCODING FOR EDUCATION
-    # =====================================================
-
+    # Ordinal Encoding for Education
     edu_order = [
         ["High School", "Graduate", "Postgraduate", "Phd"]
     ]
 
     ord_enc = OrdinalEncoder(
-        categories=edu_order
+        categories=edu_order,
+        handle_unknown="use_encoded_value",
+        unknown_value=-1
     )
 
     B["Education"] = ord_enc.fit_transform(
@@ -252,24 +231,12 @@ if uploaded_file is not None:
     )
 
 
-    # =====================================================
-    # BASELINE AND IMPROVED FEATURES
-    # =====================================================
+    # --------------------------------------------------
+    # ALIYU'S MODEL IMPROVEMENT
+    # ADDITIONAL FEATURES
+    # --------------------------------------------------
 
-    # ORIGINAL FEATURES (BASELINE MODEL)
-
-    baseline_features = [
-        "Annual_Income",
-        "Gold_Assets",
-        "Education",
-        "Bank_Balance",
-        "Land_Assets"
-    ]
-
-
-    # IMPROVED FEATURES (ALIYU'S CONTRIBUTION)
-
-    improved_features = [
+    features = [
         "Annual_Income",
         "Gold_Assets",
         "Education",
@@ -279,111 +246,38 @@ if uploaded_file is not None:
         "Existing_Loan"
     ]
 
-
-    X_baseline = B[baseline_features]
-
-    X_improved = B[improved_features]
-
+    X = B[features]
     y = B["Loan_Status"]
 
 
-    # =====================================================
+    # --------------------------------------------------
     # TRAIN-TEST SPLIT
-    # =====================================================
+    # --------------------------------------------------
 
-    st.header("🤖 Model Training")
-
-    train_idx, test_idx = train_test_split(
-        B.index,
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
         test_size=0.3,
         random_state=42,
         stratify=y
     )
 
 
-    # Baseline data split
+    # --------------------------------------------------
+    # SMOTE
+    # --------------------------------------------------
 
-    X_baseline_train = X_baseline.loc[train_idx]
+    sm = SMOTE(random_state=42)
 
-    X_baseline_test = X_baseline.loc[test_idx]
-
-
-    # Improved data split
-
-    X_improved_train = X_improved.loc[train_idx]
-
-    X_improved_test = X_improved.loc[test_idx]
-
-
-    # Target split
-
-    y_train = y.loc[train_idx]
-
-    y_test = y.loc[test_idx]
-
-
-    # =====================================================
-    # SMOTE - HANDLE CLASS IMBALANCE
-    # =====================================================
-
-    st.subheader("⚖️ Handling Class Imbalance with SMOTE")
-
-
-    # SMOTE for baseline model
-
-    sm_baseline = SMOTE(random_state=42)
-
-    X_baseline_res, y_baseline_res = (
-        sm_baseline.fit_resample(
-            X_baseline_train,
-            y_train
-        )
+    X_train_res, y_train_res = sm.fit_resample(
+        X_train,
+        y_train
     )
 
 
-    # SMOTE for improved model
-
-    sm_improved = SMOTE(random_state=42)
-
-    X_improved_res, y_improved_res = (
-        sm_improved.fit_resample(
-            X_improved_train,
-            y_train
-        )
-    )
-
-
-    # =====================================================
-    # BASELINE MODEL
-    # =====================================================
-
-    st.subheader("📌 Baseline Random Forest Model")
-
-    rf_baseline = RandomForestClassifier(
-        n_estimators=200,
-        max_depth=6,
-        min_samples_split=10,
-        min_samples_leaf=7,
-        class_weight="balanced",
-        random_state=42
-    )
-
-    rf_baseline.fit(
-        X_baseline_res,
-        y_baseline_res
-    )
-
-
-    y_baseline_pred = rf_baseline.predict(
-        X_baseline_test
-    )
-
-
-    # =====================================================
-    # IMPROVED MODEL
-    # =====================================================
-
-    st.subheader("🚀 Improved Random Forest Model")
+    # --------------------------------------------------
+    # RANDOM FOREST MODEL
+    # --------------------------------------------------
 
     rf_model = RandomForestClassifier(
         n_estimators=200,
@@ -395,140 +289,108 @@ if uploaded_file is not None:
     )
 
     rf_model.fit(
-        X_improved_res,
-        y_improved_res
+        X_train_res,
+        y_train_res
     )
 
 
-    y_test_pred = rf_model.predict(
-        X_improved_test
+    # --------------------------------------------------
+    # ALIYU'S FEATURE IMPORTANCE CONTRIBUTION
+    # --------------------------------------------------
+
+    st.header("🔍 Feature Importance")
+
+    importance_df = pd.DataFrame(
+        {
+            "Feature": X.columns,
+            "Importance": rf_model.feature_importances_
+        }
+    ).sort_values(
+        by="Importance",
+        ascending=False
     )
 
 
-    # =====================================================
-    # MODEL COMPARISON
-    # =====================================================
+    fig, ax = plt.subplots(figsize=(8, 5))
 
-    st.header("📈 Model Performance Comparison")
-
-
-    baseline_accuracy = accuracy_score(
-        y_test,
-        y_baseline_pred
+    sns.barplot(
+        x="Importance",
+        y="Feature",
+        data=importance_df,
+        ax=ax
     )
 
-    baseline_precision = precision_score(
-        y_test,
-        y_baseline_pred,
-        zero_division=0
-    )
+    ax.set_title("Feature Importance in Loan Prediction")
+    ax.set_xlabel("Importance")
+    ax.set_ylabel("Feature")
 
-    baseline_recall = recall_score(
-        y_test,
-        y_baseline_pred,
-        zero_division=0
-    )
+    st.pyplot(fig)
 
-    baseline_f1 = f1_score(
-        y_test,
-        y_baseline_pred,
-        zero_division=0
-    )
+    st.subheader("Feature Importance Values")
+    st.dataframe(importance_df)
 
 
-    improved_accuracy = accuracy_score(
+    # --------------------------------------------------
+    # PREDICTIONS
+    # --------------------------------------------------
+
+    y_train_pred = rf_model.predict(X_train)
+    y_test_pred = rf_model.predict(X_test)
+
+    y_prob = rf_model.predict_proba(X_test)[:, 1]
+
+
+    # --------------------------------------------------
+    # MODEL PERFORMANCE
+    # --------------------------------------------------
+
+    st.header("📈 Model Performance")
+
+    accuracy = accuracy_score(
         y_test,
         y_test_pred
     )
 
-    improved_precision = precision_score(
+    precision = precision_score(
         y_test,
         y_test_pred,
         zero_division=0
     )
 
-    improved_recall = recall_score(
+    recall = recall_score(
         y_test,
         y_test_pred,
         zero_division=0
     )
 
-    improved_f1 = f1_score(
+    f1 = f1_score(
         y_test,
         y_test_pred,
         zero_division=0
     )
 
+    train_accuracy = accuracy_score(
+        y_train,
+        y_train_pred
+    )
 
-    comparison_df = pd.DataFrame({
-
-        "Metric": [
-            "Accuracy",
-            "Precision",
-            "Recall",
-            "F1 Score"
-        ],
-
-        "Baseline Model": [
-            baseline_accuracy,
-            baseline_precision,
-            baseline_recall,
-            baseline_f1
-        ],
-
-        "Improved Model": [
-            improved_accuracy,
-            improved_precision,
-            improved_recall,
-            improved_f1
-        ]
-
-    })
-
-
-    st.dataframe(
-        comparison_df.style.format({
-            "Baseline Model": "{:.2%}",
-            "Improved Model": "{:.2%}"
-        }),
-        use_container_width=True
+    test_accuracy = accuracy_score(
+        y_test,
+        y_test_pred
     )
 
 
-    # =====================================================
-    # IMPROVED MODEL METRICS
-    # =====================================================
-
-    st.header("📊 Improved Model Evaluation")
-
-
-    col1, col2, col3, col4 = st.columns(4)
+    st.write(f"**Accuracy:** {accuracy:.4f}")
+    st.write(f"**Precision:** {precision:.4f}")
+    st.write(f"**Recall:** {recall:.4f}")
+    st.write(f"**F1 Score:** {f1:.4f}")
+    st.write(f"**Training Accuracy:** {train_accuracy:.4f}")
+    st.write(f"**Testing Accuracy:** {test_accuracy:.4f}")
 
 
-    col1.metric(
-        "Accuracy",
-        f"{improved_accuracy:.2%}"
-    )
-
-    col2.metric(
-        "Precision",
-        f"{improved_precision:.2%}"
-    )
-
-    col3.metric(
-        "Recall",
-        f"{improved_recall:.2%}"
-    )
-
-    col4.metric(
-        "F1 Score",
-        f"{improved_f1:.2%}"
-    )
-
-
-    # =====================================================
+    # --------------------------------------------------
     # CONFUSION MATRIX
-    # =====================================================
+    # --------------------------------------------------
 
     st.subheader("Confusion Matrix")
 
@@ -537,7 +399,7 @@ if uploaded_file is not None:
         y_test_pred
     )
 
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(5, 4))
 
     sns.heatmap(
         cm,
@@ -547,47 +409,44 @@ if uploaded_file is not None:
         ax=ax
     )
 
+    ax.set_title("Confusion Matrix")
     ax.set_xlabel("Predicted")
     ax.set_ylabel("Actual")
 
     st.pyplot(fig)
 
-    plt.close(fig)
 
-
-    # =====================================================
+    # --------------------------------------------------
     # CLASSIFICATION REPORT
-    # =====================================================
+    # --------------------------------------------------
 
     st.subheader("Classification Report")
 
-    report = classification_report(
-        y_test,
-        y_test_pred,
-        zero_division=0
-    )
-
-    st.text(report)
-
-
-    # =====================================================
-    # LOAN PREDICTIONS
-    # =====================================================
-
-    st.header("🔮 Loan Prediction Results")
-
-
-    pred_df = B.copy()
-
-
-    pred_df["Predicted_Loan_Status"] = (
-        rf_model.predict(X_improved)
+    st.text(
+        classification_report(
+            y_test,
+            y_test_pred,
+            zero_division=0
+        )
     )
 
 
-    pred_df["Approval_Probability"] = (
-        rf_model.predict_proba(X_improved)[:, 1]
-    )
+    # --------------------------------------------------
+    # FINAL LOAN PREDICTIONS
+    # --------------------------------------------------
+
+    st.header("📋 Final Loan Predictions")
+
+    pred_df = X_test.copy()
+
+    pred_df["Customer_ID"] = B.loc[
+        X_test.index,
+        "Customer_ID"
+    ].values
+
+    pred_df["Predicted_Loan_Status"] = y_test_pred
+
+    pred_df["Approval_Probability"] = y_prob
 
 
     pred_df["Predicted_Loan_Status"] = (
@@ -605,54 +464,42 @@ if uploaded_file is not None:
     ].sort_values(
         by="Approval_Probability",
         ascending=False
-    ).reset_index(drop=True)
-
-
-    st.dataframe(
-        final_df,
-        use_container_width=True
+    ).reset_index(
+        drop=True
     )
 
 
-    # =====================================================
-    # SUMMARY
-    # =====================================================
+    st.dataframe(final_df)
 
-    st.header("📋 Prediction Summary")
 
+    # --------------------------------------------------
+    # SUMMARY REPORT
+    # --------------------------------------------------
+
+    st.header("📘 Summary Report")
 
     approved = (
-        pred_df["Predicted_Loan_Status"] == "Yes"
+        final_df["Predicted_Loan_Status"] == "Yes"
     ).sum()
-
 
     rejected = (
-        pred_df["Predicted_Loan_Status"] == "No"
+        final_df["Predicted_Loan_Status"] == "No"
     ).sum()
 
 
-    col1, col2 = st.columns(2)
-
-
-    col1.metric(
-        "Predicted Approved Loans",
-        approved
+    st.write(
+        f"**Total Customers Evaluated:** {len(final_df)}"
     )
 
-
-    col2.metric(
-        "Predicted Rejected Loans",
-        rejected
+    st.write(
+        f"**Approved Customers:** {approved}"
     )
 
-
-    st.success(
-        "Loan prediction analysis completed successfully!"
+    st.write(
+        f"**Rejected Customers:** {rejected}"
     )
 
 
 else:
 
-    st.info(
-        "👆 Please upload a CSV dataset to get started."
-    )
+    st.info("📂 Please upload a CSV file to begin.")      
